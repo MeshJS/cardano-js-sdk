@@ -264,6 +264,14 @@ describe('AuxiliaryData', () => {
       expect(convertMetadatum(number)!.asInteger()).toBe(number);
     });
 
+    it('decodes a negative bignum as -1 - n', () => {
+      // The ledger takes only major type 0/1 integers in metadata; the tag 3 case covers metadatum CBOR that does not
+      // come from the ledger.
+      const data = Serialization.TransactionMetadatum.fromCbor(HexBlob('c349010000000000000000'));
+
+      expect(data.asInteger()).toEqual(-(2n ** 64n) - 1n);
+    });
+
     it('converts text', () => {
       expect(convertMetadatum(str64Len)!.asText()).toBe(str64Len);
     });
