@@ -352,4 +352,20 @@ describe('NftMetadata.fromPlutusData', () => {
       name: 'nmkrNFT8may'
     });
   });
+
+  it('takes the last value of a repeated key in a datum read from CBOR', () => {
+    // 121([{'name': 'Twin', 'image': 'ipfs://first', 'image': 'ipfs://second'}, 1]), keys and values as byte strings.
+    // toCore() gives each pair its own value, and the metadata record keeps the last one.
+    const datum = Serialization.PlutusData.fromCbor(
+      HexBlob(
+        'd8799fa3446e616d65445477696e45696d6167654c697066733a2f2f666972737445696d6167654d697066733a2f2f7365636f6e6401ff'
+      )
+    ).toCore();
+
+    expect(Asset.NftMetadata.fromPlutusData(datum, logger)).toEqual({
+      image: Asset.Uri('ipfs://second'),
+      name: 'Twin',
+      version: '1'
+    });
+  });
 });
