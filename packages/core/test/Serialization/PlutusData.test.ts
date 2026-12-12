@@ -79,6 +79,49 @@ describe('PlutusData', () => {
         1_093_929_156_918_367_016_766_069_563_027_239_416_446_778_893_307_251_997_971_794_948_729_105_062_347_369_330_146_869_223_033_199_554_831_433_128_491_376_164_494_134_119_896_793_625_745_623_928_731_109_781_036_903_510_617_119_765_359_815_723_399_113_165_600_284_443_934_720n
       );
     });
+
+    describe('bignum boundaries', () => {
+      const TWO_64 = 2n ** 64n;
+      const TWO_512 = 2n ** 512n;
+
+      // From -(2^64) to 2^64 - 1 an integer is a CBOR major type 1/0 value. Past that it is tag 2 (n) or tag 3
+      // (-1 - n) over the big-endian bytes of n: one byte string up to 64 bytes, 64-byte chunks beyond that.
+      const vectors = [
+        { cbor: '3bffffffffffffffff', name: '-(2^64)', value: -TWO_64 },
+        { cbor: 'c349010000000000000000', name: '-(2^64) - 1', value: -TWO_64 - 1n },
+        { cbor: 'c349010000000000000001', name: '-(2^64) - 2', value: -TWO_64 - 2n },
+        { cbor: `c35840${'ff'.repeat(64)}`, name: '-(2^512)', value: -TWO_512 },
+        { cbor: `c35f584001${'00'.repeat(63)}4100ff`, name: '-(2^512) - 1', value: -TWO_512 - 1n },
+        { cbor: '1bffffffffffffffff', name: '2^64 - 1', value: TWO_64 - 1n },
+        { cbor: 'c249010000000000000000', name: '2^64', value: TWO_64 },
+        { cbor: 'c249010000000000000001', name: '2^64 + 1', value: TWO_64 + 1n },
+        { cbor: `c25840${'ff'.repeat(64)}`, name: '2^512 - 1', value: TWO_512 - 1n },
+        { cbor: `c25f584001${'00'.repeat(63)}4100ff`, name: '2^512', value: TWO_512 }
+      ];
+
+      it.each(vectors)('encodes $name', ({ cbor, value }) => {
+        expect(Serialization.PlutusData.newInteger(value).toCbor()).toEqual(cbor);
+      });
+
+      it.each(vectors)('decodes $name', ({ cbor, value }) => {
+        const data = Serialization.PlutusData.fromCbor(HexBlob(cbor));
+
+        expect(data.asInteger()).toEqual(value);
+        expect(data.toCore()).toEqual(value);
+        expect(Serialization.PlutusData.newInteger(data.asInteger()!).toCbor()).toEqual(cbor);
+      });
+
+      it('decodes a negative bignum with an empty payload as -1', () => {
+        expect(Serialization.PlutusData.fromCbor(HexBlob('c340')).asInteger()).toEqual(-1n);
+      });
+
+      it('keeps the bytes of a canonical tag 3 integer through toCore and fromCore', () => {
+        const cbor = HexBlob('c349010000000000000000');
+        const data = Serialization.PlutusData.fromCore(Serialization.PlutusData.fromCbor(cbor).toCore());
+
+        expect(data.toCbor()).toEqual(cbor);
+      });
+    });
   });
 
   describe('Bytes', () => {

@@ -150,7 +150,8 @@ export class PlutusData {
           case CborTag.NegativeBigNum: {
             reader.readTag();
             const bytes = reader.readByteString();
-            data.#integer = PlutusData.bufferToBigint(bytes) * -1n;
+            // A negative bignum carries n and stands for -1 - n (RFC 8949, section 3.4.3).
+            data.#integer = -1n - PlutusData.bufferToBigint(bytes);
             data.#kind = PlutusDataKind.Integer;
             break;
           }
