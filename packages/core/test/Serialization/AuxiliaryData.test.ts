@@ -421,6 +421,41 @@ describe('AuxiliaryData', () => {
       );
       expect(data.get(Serialization.TransactionMetadatum.newMap(map3))).toBeUndefined();
     });
+
+    describe('map with a repeated key', () => {
+      // {1: 2, 1: 3}
+      const repeatedKeyCbor = HexBlob('a201020103');
+
+      it('resolves each of its own keys to the value of that entry', () => {
+        const map = Serialization.TransactionMetadatum.fromCbor(repeatedKeyCbor).asMap()!;
+        const keys = map.getKeys();
+
+        expect(map.getLength()).toEqual(2);
+        expect(map.get(keys.get(0))!.asInteger()).toEqual(2n);
+        expect(map.get(keys.get(1))!.asInteger()).toEqual(3n);
+      });
+
+      it('resolves an equal key from outside the map to the first entry', () => {
+        const map = Serialization.TransactionMetadatum.fromCbor(repeatedKeyCbor).asMap()!;
+
+        expect(map.get(Serialization.TransactionMetadatum.newInteger(1n))!.asInteger()).toEqual(2n);
+      });
+
+      it('keeps the last value of equal primitive keys in the core type', () => {
+        // The core type is a JS Map, so equal primitive keys merge into one entry.
+        const core = Serialization.TransactionMetadatum.fromCbor(repeatedKeyCbor).toCore() as Cardano.MetadatumMap;
+
+        expect([...core.entries()]).toEqual([[1n, 3n]]);
+      });
+
+      it('keeps every pair of equal byte keys through toCore and fromCore', () => {
+        // {h'aa': 1, h'aa': 2}
+        const cbor = HexBlob('a241aa0141aa02');
+        const core = Serialization.TransactionMetadatum.fromCbor(cbor).toCore();
+
+        expect(Serialization.TransactionMetadatum.fromCore(core).toCbor()).toEqual(cbor);
+      });
+    });
   });
 
   describe('Deep equality', () => {

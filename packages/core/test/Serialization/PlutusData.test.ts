@@ -327,6 +327,68 @@ describe('PlutusData', () => {
       );
       expect(data.get(Serialization.PlutusData.newConstrPlutusData(constr3))).toBeUndefined();
     });
+
+    describe('with a repeated key', () => {
+      // {1: 2, 1: 3} is valid Plutus data: the ledger keeps every pair, in order.
+      const repeatedKeyCbor = 'a201020103';
+
+      it('resolves each of its own keys to the value of that entry', () => {
+        const map = Serialization.PlutusData.fromCbor(HexBlob(repeatedKeyCbor)).asMap()!;
+        const keys = map.getKeys();
+
+        expect(map.getLength()).toEqual(2);
+        expect(keys.getLength()).toEqual(2);
+        expect(map.get(keys.get(0))!.asInteger()).toEqual(2n);
+        expect(map.get(keys.get(1))!.asInteger()).toEqual(3n);
+      });
+
+      it('resolves an equal key from outside the map to the first entry', () => {
+        const map = Serialization.PlutusData.fromCbor(HexBlob(repeatedKeyCbor)).asMap()!;
+
+        expect(map.get(Serialization.PlutusData.newInteger(1n))!.asInteger()).toEqual(2n);
+      });
+
+      it('re-encodes every pair in order, in definite and indefinite form', () => {
+        const indefiniteCbor = 'bf01020103ff';
+        const definite = Serialization.PlutusData.fromCbor(HexBlob(repeatedKeyCbor)).asMap()!;
+        const indefinite = Serialization.PlutusData.fromCbor(HexBlob(indefiniteCbor)).asMap()!;
+
+        expect(definite.toCbor()).toEqual(repeatedKeyCbor);
+        expect(indefinite.toCbor()).toEqual(indefiniteCbor);
+      });
+
+      it('keeps equal keys inserted as separate objects as separate pairs', () => {
+        const map = new Serialization.PlutusMap();
+        const firstKey = Serialization.PlutusData.newInteger(1n);
+        const secondKey = Serialization.PlutusData.newInteger(1n);
+
+        map.insert(firstKey, Serialization.PlutusData.newInteger(2n));
+        map.insert(secondKey, Serialization.PlutusData.newInteger(3n));
+
+        expect(map.toCbor()).toEqual(repeatedKeyCbor);
+        expect(map.get(firstKey)!.asInteger()).toEqual(2n);
+        expect(map.get(secondKey)!.asInteger()).toEqual(3n);
+      });
+
+      it('keeps the last value of equal primitive keys in the core type', () => {
+        // The core type is a JS Map, so equal primitive keys merge into one entry.
+        const core = Serialization.PlutusData.fromCbor(HexBlob(repeatedKeyCbor)).toCore() as Cardano.PlutusMap;
+
+        expect([...core.data.entries()]).toEqual([[1n, 3n]]);
+        expect(core.cbor).toEqual(repeatedKeyCbor);
+      });
+
+      it('gives each pair of equal byte keys its own value in the core type', () => {
+        // {h'aa': 1, h'aa': 2}
+        const cbor = HexBlob('a241aa0141aa02');
+        const core = Serialization.PlutusData.fromCbor(cbor).toCore() as Cardano.PlutusMap;
+
+        expect([...core.data.values()]).toEqual([1n, 2n]);
+        expect(core.cbor).toEqual(cbor);
+        // Without the stored cbor, the pairs alone give the same bytes back.
+        expect(Serialization.PlutusData.fromCore({ data: core.data }).toCbor()).toEqual(cbor);
+      });
+    });
   });
 
   describe('Constr', () => {

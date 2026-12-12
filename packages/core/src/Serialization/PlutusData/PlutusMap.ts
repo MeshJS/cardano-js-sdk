@@ -81,12 +81,17 @@ export class PlutusMap {
   /**
    * Returns the specified element from the map.
    *
+   * A Plutus data map may hold the same key more than once. A key object held by this map (as returned by getKeys)
+   * resolves to its own entry; any other key resolves to the first entry whose key is equal to it.
+   *
    * @param key The key of the element to return from the map.
    * @returns The element associated with the specified key in the map, or undefined
    * if there is no element with the given key.
    */
   get(key: PlutusData): PlutusData | undefined {
     if (!this.#map) return undefined;
+
+    if (this.#map.has(key)) return this.#map.get(key);
 
     const element = [...this.#map.entries()].find((entry) => entry[0].equals(key));
 
